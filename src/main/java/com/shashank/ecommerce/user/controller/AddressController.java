@@ -43,19 +43,21 @@ public class AddressController {
 
     @GetMapping("/{id}")
     public ResponseEntity<AddressDto> getAddressById(
+            @PathVariable Long userId,
             @PathVariable Long id) {
 
         AddressDto address =
-                addressService.getAddressById(id);
+                addressService.getAddressById(userId, id);
 
         return ResponseEntity.ok(address);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAddress(
+            @PathVariable Long userId,
             @PathVariable Long id) {
 
-        addressService.deleteAddress(id);
+        addressService.deleteAddress(userId, id);
 
         return ResponseEntity.noContent().build();
     }

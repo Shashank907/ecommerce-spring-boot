@@ -11,7 +11,7 @@ public interface AddressService {
 
     List<AddressDto> getUserAddresses(Long userId);
 
-    AddressDto getAddressById(Long id);
+    AddressDto getAddressById(Long userId, Long id);
 
-    void deleteAddress(Long id);
+    void deleteAddress(Long userId, Long id);
 }

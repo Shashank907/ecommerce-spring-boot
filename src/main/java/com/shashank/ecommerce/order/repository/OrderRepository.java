@@ -15,5 +15,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByOrderNumber(String orderNumber);
 
+    boolean existsByIdAndUserId(Long id, Long userId);
+
     long countByStatus(OrderStatus status);
 }

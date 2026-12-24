@@ -3,7 +3,9 @@ package com.shashank.ecommerce.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,6 +21,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
+    private final OwnershipChecker ownershipChecker;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -58,6 +61,72 @@ public class SecurityConfig {
 
                         .requestMatchers("/admin/**")
                         .hasRole("ADMIN")
+
+                        // Only admins can change the catalogue and stock
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/products/**",
+                                "/categories/**"
+                        )
+                        .hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/products/**",
+                                "/categories/**",
+                                "/inventory/**"
+                        )
+                        .hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/products/**",
+                                "/categories/**"
+                        )
+                        .hasRole("ADMIN")
+
+                        // Only admins can manage user accounts
+                        .requestMatchers(
+                                "/users",
+                                "/users/*"
+                        )
+                        .hasRole("ADMIN")
+
+                        // Only admins can change order status or payment results
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/users/*/orders/*/status"
+                        )
+                        .hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/orders/*/payment/success",
+                                "/orders/*/payment/failed",
+                                "/orders/*/payment/refund"
+                        )
+                        .hasRole("ADMIN")
+
+                        // Users can only open their own data (admins can open any)
+                        .requestMatchers("/users/{userId}/**")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        ownershipChecker.canAccessUser(
+                                                authentication.get(),
+                                                context.getVariables().get("userId")
+                                        )
+                                )
+                        )
+
+                        .requestMatchers("/orders/{orderId}/**")
+                        .access((authentication, context) ->
+                                new AuthorizationDecision(
+                                        ownershipChecker.canAccessOrder(
+                                                authentication.get(),
+                                                context.getVariables().get("orderId")
+                                        )
+                                )
+                        )
 
                         .anyRequest()
                         .authenticated()

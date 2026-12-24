@@ -1,6 +1,6 @@
 package com.shashank.ecommerce.product.repository;
 
-import com.shashank.ecommerce.product.dto.ProductDto;
+
 import com.shashank.ecommerce.product.entity.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;

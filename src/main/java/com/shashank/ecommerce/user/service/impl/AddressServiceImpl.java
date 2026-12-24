@@ -70,9 +70,9 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
-    public AddressDto getAddressById(Long id) {
+    public AddressDto getAddressById(Long userId, Long id) {
 
-        Address address = addressRepository.findById(id)
+        Address address = addressRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Address not found with id: " + id
@@ -82,9 +82,9 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
-    public void deleteAddress(Long id) {
+    public void deleteAddress(Long userId, Long id) {
 
-        Address address = addressRepository.findById(id)
+        Address address = addressRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Address not found with id: " + id
