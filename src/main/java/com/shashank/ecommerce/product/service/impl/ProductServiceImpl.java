@@ -250,12 +250,19 @@ public class ProductServiceImpl implements ProductService {
         product.setCategory(category);
 
         Inventory inventory = inventoryRepository
-                .findByProductId(product.getId())
+                .findByProductIdForUpdate(product.getId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Inventory not found for product id: "
                                         + product.getId()
                         ));
+
+        if (request.getStockQuantity() < inventory.getReservedQuantity()) {
+            throw new IllegalArgumentException(
+                    "Stock cannot be less than the reserved quantity: "
+                            + inventory.getReservedQuantity()
+            );
+        }
 
         inventory.setQuantity(request.getStockQuantity());
 

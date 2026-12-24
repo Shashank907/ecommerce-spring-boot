@@ -15,4 +15,6 @@ public interface PaymentService {
     PaymentDto markPaymentFailed(Long orderId);
 
     PaymentDto refundPayment(Long orderId);
+
+    void closePendingPayment(Long orderId);
 }

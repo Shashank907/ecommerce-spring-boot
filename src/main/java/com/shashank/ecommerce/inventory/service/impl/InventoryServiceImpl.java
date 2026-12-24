@@ -28,11 +28,12 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
+    @Transactional
     public InventoryDto updateInventory(
             Long productId,
             UpdateInventoryRequestDto request) {
 
-        Inventory inventory = inventoryRepository.findByProductId(productId)
+        Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Inventory not found for product: " + productId));
 
@@ -51,19 +52,6 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public boolean checkStock(Long productId, Integer quantity) {
-
-        Inventory inventory = inventoryRepository.findByProductId(productId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Inventory not found for product: " + productId));
-
-        int availableQuantity =
-                inventory.getQuantity() - inventory.getReservedQuantity();
-
-        return availableQuantity >= quantity;
-    }
-
-    @Override
     @Transactional
     public void reserveStock(Long productId, Integer quantity) {
 
@@ -79,7 +67,8 @@ public class InventoryServiceImpl implements InventoryService {
 
         if (availableQuantity < quantity) {
             throw new IllegalArgumentException(
-                    "Insufficient stock"
+                    "Insufficient stock for product: "
+                            + inventory.getProduct().getName()
             );
         }
 

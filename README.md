@@ -558,13 +558,13 @@ Validate Inventory
   ↓
 Reserve Stock
   ↓
+Clear Cart
+  ↓
 Payment PENDING
   ↓
 Payment SUCCESS
   ↓
 Consume Inventory
-  ↓
-Clear Cart
   ↓
 Order CONFIRMED
   ↓
@@ -583,6 +583,8 @@ Cart
 Create Order
   ↓
 Reserve Stock
+  ↓
+Clear Cart
   ↓
 Payment PENDING
   ↓
