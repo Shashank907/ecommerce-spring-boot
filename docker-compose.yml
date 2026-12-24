@@ -15,6 +15,7 @@ services:
       retries: 10
 
   app:
+    build: .
     image: ecommerce-app:latest
     container_name: ecommerce-app
     depends_on:
@@ -26,6 +27,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ecommerce?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Add JWT_SECRET to your .env file}
 
 volumes:
   mysql_data:
