@@ -31,6 +31,7 @@ public class CreateAddressRequestDto {
     private String country;
 
     @NotBlank(message = "Address type is required")
+    @Size(max = 20, message = "Address type cannot exceed 20 characters")
     private String addressType;
 
     private Boolean isDefault;
