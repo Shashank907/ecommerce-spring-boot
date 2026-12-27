@@ -24,6 +24,7 @@ public class AddProductRequestDto {
 
     @NotNull(message = "Price is required")
     @Positive(message = "Price must be greater than 0")
+    @DecimalMax(value = "9999999999.99", message = "Price cannot exceed 9999999999.99")
     private BigDecimal price;
 
     @NotNull(message = "Stock quantity is required")
