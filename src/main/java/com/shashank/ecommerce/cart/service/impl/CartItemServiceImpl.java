@@ -7,6 +7,7 @@ import com.shashank.ecommerce.cart.entity.CartItem;
 import com.shashank.ecommerce.cart.repository.CartItemRepository;
 import com.shashank.ecommerce.cart.repository.CartRepository;
 import com.shashank.ecommerce.cart.service.CartItemService;
+import com.shashank.ecommerce.exception.InvalidQuantityException;
 import com.shashank.ecommerce.exception.ResourceNotFoundException;
 import com.shashank.ecommerce.product.entity.Product;
 import com.shashank.ecommerce.product.repository.ProductRepository;
@@ -51,20 +52,32 @@ public class CartItemServiceImpl implements CartItemService {
                 )
                 .orElse(null);
 
-        if (cartItem != null) {
+        int currentQuantity =
+                cartItem == null ? 0 : cartItem.getQuantity();
 
-            cartItem.setQuantity(
-                    cartItem.getQuantity() + request.getQuantity()
+        // Add as long, so a large quantity cannot overflow to a negative one
+        long newQuantity =
+                (long) currentQuantity + request.getQuantity();
+
+        if (newQuantity < CartItem.MIN_QUANTITY
+                || newQuantity > CartItem.MAX_QUANTITY) {
+            throw new InvalidQuantityException(
+                    "Total quantity for " + product.getName()
+                            + " must be between " + CartItem.MIN_QUANTITY
+                            + " and " + CartItem.MAX_QUANTITY
+                            + ". Your cart already has " + currentQuantity
             );
+        }
 
-        } else {
+        if (cartItem == null) {
 
             cartItem = new CartItem();
 
             cartItem.setCart(cart);
             cartItem.setProduct(product);
-            cartItem.setQuantity(request.getQuantity());
         }
+
+        cartItem.setQuantity((int) newQuantity);
 
         CartItem savedItem = cartItemRepository.save(cartItem);
 
