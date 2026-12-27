@@ -19,6 +19,8 @@ import com.shashank.ecommerce.order.entity.OrderStatus;
 import com.shashank.ecommerce.order.repository.OrderItemRepository;
 import com.shashank.ecommerce.order.repository.OrderRepository;
 import com.shashank.ecommerce.order.service.OrderService;
+import com.shashank.ecommerce.payment.entity.PaymentMethod;
+import com.shashank.ecommerce.payment.repository.PaymentRepository;
 import com.shashank.ecommerce.payment.service.PaymentService;
 import com.shashank.ecommerce.user.entity.Address;
 import com.shashank.ecommerce.user.entity.User;
@@ -45,6 +47,7 @@ public class OrderServiceImpl implements OrderService {
     private final CouponService couponService;
     private final InventoryService inventoryService;
     private final PaymentService paymentService;
+    private final PaymentRepository paymentRepository;
     private final NotificationService notificationService;
 
     @Override
@@ -297,30 +300,7 @@ public class OrderServiceImpl implements OrderService {
          */
         if (order.getStatus() == OrderStatus.PENDING) {
 
-            List<OrderItem> orderItems =
-                    orderItemRepository.findByOrderIdOrderByProductIdAsc(orderId);
-
-            for (OrderItem orderItem : orderItems) {
-
-                inventoryService.releaseStock(
-                        orderItem.getProduct().getId(),
-                        orderItem.getQuantity()
-                );
-            }
-
-            // Close the payment, so it cannot succeed later
-            paymentService.closePendingPayment(orderId);
-
-            order.setStatus(OrderStatus.CANCELLED);
-
-            orderRepository.save(order);
-
-            notificationService.createNotification(
-                    order.getUser().getId(),
-                    order.getId(),
-                    NotificationType.ORDER_CANCELLED,
-                    "Your order #" + order.getOrderNumber() + " has been cancelled"
-            );
+            cancelPendingOrder(order);
 
             return;
         }
@@ -357,6 +337,58 @@ public class OrderServiceImpl implements OrderService {
         throw new IllegalArgumentException(
                 "Order cannot be cancelled in current status: "
                         + order.getStatus()
+        );
+    }
+
+    @Override
+    @Transactional
+    public boolean cancelUnpaidOrder(Long orderId) {
+
+        // The same lock as payment, so an order cannot be paid and expired together
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Order not found with id: " + orderId
+                        ));
+
+        // Check again now that the order is locked
+        if (order.getStatus() != OrderStatus.PENDING
+                || paymentRepository.existsByOrderIdAndMethod(
+                        orderId, PaymentMethod.COD)) {
+            return false;
+        }
+
+        cancelPendingOrder(order);
+
+        return true;
+    }
+
+    /** Releases the stock and closes the payment. The order must be locked. */
+    private void cancelPendingOrder(Order order) {
+
+        List<OrderItem> orderItems =
+                orderItemRepository.findByOrderIdOrderByProductIdAsc(order.getId());
+
+        for (OrderItem orderItem : orderItems) {
+
+            inventoryService.releaseStock(
+                    orderItem.getProduct().getId(),
+                    orderItem.getQuantity()
+            );
+        }
+
+        // Close the payment, so it cannot succeed later
+        paymentService.closePendingPayment(order.getId());
+
+        order.setStatus(OrderStatus.CANCELLED);
+
+        orderRepository.save(order);
+
+        notificationService.createNotification(
+                order.getUser().getId(),
+                order.getId(),
+                NotificationType.ORDER_CANCELLED,
+                "Your order #" + order.getOrderNumber() + " has been cancelled"
         );
     }
 

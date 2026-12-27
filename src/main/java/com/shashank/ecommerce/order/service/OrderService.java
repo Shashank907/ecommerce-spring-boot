@@ -17,6 +17,9 @@ public interface OrderService {
 
     void cancelOrder(Long userId, Long orderId);
 
+    /** Returns false if the order was paid, cancelled or set to cash on delivery meanwhile. */
+    boolean cancelUnpaidOrder(Long orderId);
+
     void updateOrderStatus(Long orderId, OrderStatus newStatus);
 
 
