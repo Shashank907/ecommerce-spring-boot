@@ -37,14 +37,15 @@ public class InventoryServiceImpl implements InventoryService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Inventory not found for product: " + productId));
 
-        if (request.getReservedQuantity() > request.getQuantity()) {
+        // Only orders and payments change the reserved quantity
+        if (request.getQuantity() < inventory.getReservedQuantity()) {
             throw new IllegalArgumentException(
-                    "Reserved quantity cannot be greater than total quantity"
+                    "Stock cannot be less than the reserved quantity: "
+                            + inventory.getReservedQuantity()
             );
         }
 
         inventory.setQuantity(request.getQuantity());
-        inventory.setReservedQuantity(request.getReservedQuantity());
 
         Inventory savedInventory = inventoryRepository.save(inventory);
 

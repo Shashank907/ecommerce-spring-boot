@@ -127,9 +127,8 @@ class EndpointTest {
         check("updated stock", 20, read(call(200, "PUT", "/products/{id}", admin,
                 productBody("Pixel", 100, 20, category), product), "$.stockQuantity"));
 
-        call(200, "PUT", "/inventory/{productId}", admin, "{\"quantity\":50,\"reservedQuantity\":0}", product);
-        call(409, "PUT", "/inventory/{productId}", admin, "{\"quantity\":1,\"reservedQuantity\":2}", product);
-        call(400, "PUT", "/inventory/{productId}", admin, "{\"quantity\":-1,\"reservedQuantity\":0}", product);
+        call(200, "PUT", "/inventory/{productId}", admin, "{\"quantity\":50}", product);
+        call(400, "PUT", "/inventory/{productId}", admin, "{\"quantity\":-1}", product);
         call(404, "GET", "/inventory/{productId}", customer, null, 9999);
         checkStock(50, 0);
     }
@@ -208,6 +207,7 @@ class EndpointTest {
         int order = id(created);
         check("order total", 160.0, ((Number) read(created, "$.totalAmount")).doubleValue());
         checkStock(50, 2);
+        call(409, "PUT", "/inventory/{productId}", admin, "{\"quantity\":1}", product); // below reserved
         call(200, "GET", "/users/{userId}/orders", customer, null, customerId);
         call(404, "GET", "/users/{userId}/orders/{orderId}", customer, null, customerId, 9999);
         check("order items", List.of(2),
