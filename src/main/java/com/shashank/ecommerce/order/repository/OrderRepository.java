@@ -22,6 +22,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByIdAndUserId(Long id, Long userId);
 
+    boolean existsByCouponCode(String couponCode);
+
     long countByStatus(OrderStatus status);
 
     // Cash on delivery is paid later, so those orders are left out

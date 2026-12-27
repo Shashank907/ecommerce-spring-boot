@@ -1,7 +1,6 @@
 package com.shashank.ecommerce.payment.service.impl;
 
-import com.shashank.ecommerce.coupon.entity.Coupon;
-import com.shashank.ecommerce.coupon.repository.CouponRepository;
+import com.shashank.ecommerce.coupon.service.CouponService;
 import com.shashank.ecommerce.exception.ResourceNotFoundException;
 import com.shashank.ecommerce.inventory.service.InventoryService;
 import com.shashank.ecommerce.notification.enums.NotificationType;
@@ -32,7 +31,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
 
-    private final CouponRepository couponRepository;
+    private final CouponService couponService;
 
 
     private final OrderItemRepository orderItemRepository;
@@ -154,32 +153,7 @@ public class PaymentServiceImpl implements PaymentService {
                 "Your order #" + order.getOrderNumber() + " has been confirmed"
         );
 
-
-
-        // 6. Increment coupon usage
-        incrementCouponUsage(order);
-
         return mapToDto(savedPayment);
-    }
-
-    private void incrementCouponUsage(Order order) {
-
-        String couponCode = order.getCouponCode();
-
-        if (couponCode == null || couponCode.isBlank()) {
-            return;
-        }
-
-        Coupon coupon = couponRepository
-                .findByCodeIgnoreCase(couponCode)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Coupon not found: " + couponCode
-                        ));
-
-        coupon.setUsedCount(coupon.getUsedCount() + 1);
-
-        couponRepository.save(coupon);
     }
 
     /** Locks the order first, so two payment changes cannot run together. */
@@ -247,6 +221,8 @@ public class PaymentServiceImpl implements PaymentService {
             );
         }
 
+        couponService.releaseCoupon(order.getCouponCode());
+
         // Mark payment as failed
         payment.setStatus(PaymentStatus.FAILED);
 
@@ -306,6 +282,9 @@ public class PaymentServiceImpl implements PaymentService {
                     orderItem.getQuantity()
             );
         }
+
+        // The order is cancelled, so its coupon use is free again
+        couponService.releaseCoupon(order.getCouponCode());
 
         // Mark payment as refunded
         payment.setStatus(PaymentStatus.REFUNDED);

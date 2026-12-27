@@ -23,7 +23,16 @@ public interface CouponService {
 
     void deactivateCoupon(Long id);
 
+    /** Only shows the discount. The coupon is not used yet. */
     CouponApplyResponse applyCoupon(
             ApplyCouponRequest request
     );
+
+    /** Counts one use for a new order. Lock the stock before calling this. */
+    CouponApplyResponse useCoupon(
+            ApplyCouponRequest request
+    );
+
+    /** Gives the use of a cancelled order back. Lock the order and stock before calling this. */
+    void releaseCoupon(String code);
 }

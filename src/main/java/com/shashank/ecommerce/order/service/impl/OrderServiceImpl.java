@@ -113,16 +113,26 @@ public class OrderServiceImpl implements OrderService {
                 )
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        // Reserve inventory (fails and rolls back if stock is too low)
+        for (CartItem cartItem : cartItems) {
+
+            inventoryService.reserveStock(
+                    cartItem.getProduct().getId(),
+                    cartItem.getQuantity()
+            );
+        }
+
         // Default values when no coupon is used
         BigDecimal discountAmount = BigDecimal.ZERO;
         BigDecimal totalAmount = subtotalAmount;
         String appliedCouponCode = null;
 
-        // Apply coupon if provided
+        // Use the coupon if provided. Always lock stock before the coupon,
+        // as cancelling and failed payments do, so they cannot deadlock
         if (couponCode != null && !couponCode.isBlank()) {
 
             CouponApplyResponse couponResponse =
-                    couponService.applyCoupon(
+                    couponService.useCoupon(
                             new ApplyCouponRequest(
                                     couponCode,
                                     subtotalAmount
@@ -162,15 +172,6 @@ public class OrderServiceImpl implements OrderService {
         order.setShippingCountry(address.getCountry());
 
         Order savedOrder = orderRepository.save(order);
-
-        // Reserve inventory (fails and rolls back if stock is too low)
-        for (CartItem cartItem : cartItems) {
-
-            inventoryService.reserveStock(
-                    cartItem.getProduct().getId(),
-                    cartItem.getQuantity()
-            );
-        }
 
         // Create OrderItems
         for (CartItem cartItem : cartItems) {
@@ -363,7 +364,7 @@ public class OrderServiceImpl implements OrderService {
         return true;
     }
 
-    /** Releases the stock and closes the payment. The order must be locked. */
+    /** Releases the stock and coupon and closes the payment. The order must be locked. */
     private void cancelPendingOrder(Order order) {
 
         List<OrderItem> orderItems =
@@ -376,6 +377,8 @@ public class OrderServiceImpl implements OrderService {
                     orderItem.getQuantity()
             );
         }
+
+        couponService.releaseCoupon(order.getCouponCode());
 
         // Close the payment, so it cannot succeed later
         paymentService.closePendingPayment(order.getId());
