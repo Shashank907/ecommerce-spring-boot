@@ -18,6 +18,9 @@ import java.time.LocalDateTime;
 @Data
 public class CartItem {
 
+    public static final int MIN_QUANTITY = 1;
+    public static final int MAX_QUANTITY = 10;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

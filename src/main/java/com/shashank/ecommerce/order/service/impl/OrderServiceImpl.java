@@ -7,6 +7,7 @@ import com.shashank.ecommerce.cart.repository.CartRepository;
 import com.shashank.ecommerce.coupon.dto.request.ApplyCouponRequest;
 import com.shashank.ecommerce.coupon.dto.response.CouponApplyResponse;
 import com.shashank.ecommerce.coupon.service.CouponService;
+import com.shashank.ecommerce.exception.InvalidQuantityException;
 import com.shashank.ecommerce.exception.ResourceNotFoundException;
 import com.shashank.ecommerce.inventory.service.InventoryService;
 import com.shashank.ecommerce.notification.enums.NotificationType;
@@ -80,6 +81,20 @@ public class OrderServiceImpl implements OrderService {
             throw new IllegalArgumentException(
                     "Cannot create order from an empty cart"
             );
+        }
+
+        // Carts saved before the limit existed may still hold bad quantities
+        for (CartItem cartItem : cartItems) {
+
+            if (cartItem.getQuantity() < CartItem.MIN_QUANTITY
+                    || cartItem.getQuantity() > CartItem.MAX_QUANTITY) {
+                throw new InvalidQuantityException(
+                        "Quantity for " + cartItem.getProduct().getName()
+                                + " must be between " + CartItem.MIN_QUANTITY
+                                + " and " + CartItem.MAX_QUANTITY
+                                + ". Remove it from your cart and add it again"
+                );
+            }
         }
 
         // Calculate subtotal
