@@ -62,6 +62,14 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**")
                         .hasRole("ADMIN")
 
+                        // Anyone can browse the catalogue, even without a token
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/products/**",
+                                "/categories/**"
+                        )
+                        .permitAll()
+
                         // Only admins can change the catalogue and stock
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -75,6 +83,13 @@ public class SecurityConfig {
                                 "/products/**",
                                 "/categories/**",
                                 "/inventory/**"
+                        )
+                        .hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/products/**",
+                                "/categories/**"
                         )
                         .hasRole("ADMIN")
 
