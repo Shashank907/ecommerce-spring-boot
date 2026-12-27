@@ -1,9 +1,5 @@
 package com.shashank.ecommerce.payment.service.impl;
 
-import com.shashank.ecommerce.cart.entity.Cart;
-import com.shashank.ecommerce.cart.entity.CartItem;
-import com.shashank.ecommerce.cart.repository.CartItemRepository;
-import com.shashank.ecommerce.cart.repository.CartRepository;
 import com.shashank.ecommerce.coupon.entity.Coupon;
 import com.shashank.ecommerce.coupon.repository.CouponRepository;
 import com.shashank.ecommerce.exception.ResourceNotFoundException;
@@ -38,8 +34,6 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final CouponRepository couponRepository;
 
-    private final CartRepository cartRepository;
-    private final CartItemRepository cartItemRepository;
 
     private final OrderItemRepository orderItemRepository;
 
@@ -54,11 +48,17 @@ public class PaymentServiceImpl implements PaymentService {
             Long orderId,
             CreatePaymentRequestDto request) {
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Order not found with id: " + orderId
                         ));
+
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Only pending orders can be paid"
+            );
+        }
 
         if (paymentRepository.existsByOrderId(orderId)) {
             throw new IllegalArgumentException(
@@ -105,27 +105,19 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentDto markPaymentSuccessful(Long orderId) {
 
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Payment not found for order id: " + orderId
-                        ));
+        Payment payment = lockOrderAndGetPayment(orderId);
 
         if (payment.getStatus() == PaymentStatus.SUCCESS) {
            return mapToDto(payment);
         }
 
-        if (payment.getStatus() == PaymentStatus.REFUNDED) {
-            throw new IllegalArgumentException(
-                    "Refunded payment cannot be marked as successful"
-            );
-        }
+        requirePending(payment);
 
         Order order = payment.getOrder();
 
         // 1. Get order items
         List<OrderItem> orderItems =
-                orderItemRepository.findByOrderId(orderId);
+                orderItemRepository.findByOrderIdOrderByProductIdAsc(orderId);
 
         // 2. Consume inventory
         for (OrderItem orderItem : orderItems) {
@@ -167,9 +159,6 @@ public class PaymentServiceImpl implements PaymentService {
         // 6. Increment coupon usage
         incrementCouponUsage(order);
 
-        // 7. Clear cart
-        clearCart(order);
-
         return mapToDto(savedPayment);
     }
 
@@ -193,51 +182,61 @@ public class PaymentServiceImpl implements PaymentService {
         couponRepository.save(coupon);
     }
 
-    private void clearCart(Order order) {
+    /** Locks the order first, so two payment changes cannot run together. */
+    private Payment lockOrderAndGetPayment(Long orderId) {
 
-        Long userId = order.getUser().getId();
+        orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Order not found with id: " + orderId
+                        ));
 
-        Cart cart = cartRepository.findByUserId(userId)
-                .orElse(null);
+        return paymentRepository.findByOrderId(orderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Payment not found for order id: " + orderId
+                        ));
+    }
 
-        if (cart == null) {
-            return;
+    private void requirePending(Payment payment) {
+
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Only pending payments can be updated. Current status: "
+                            + payment.getStatus()
+            );
         }
+    }
 
-        List<CartItem> cartItems =
-                cartItemRepository.findByCartId(cart.getId());
+    @Override
+    @Transactional
+    public void closePendingPayment(Long orderId) {
 
-        if (!cartItems.isEmpty()) {
-            cartItemRepository.deleteAll(cartItems);
-        }
+        paymentRepository.findByOrderId(orderId)
+                .filter(payment ->
+                        payment.getStatus() == PaymentStatus.PENDING)
+                .ifPresent(payment -> {
+                    payment.setStatus(PaymentStatus.FAILED);
+                    paymentRepository.save(payment);
+                });
     }
 
     @Override
     @Transactional
     public PaymentDto markPaymentFailed(Long orderId) {
 
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Payment not found for order id: " + orderId
-                        ));
+        Payment payment = lockOrderAndGetPayment(orderId);
 
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
-            throw new IllegalArgumentException(
-                    "Successful payment cannot be marked as failed"
-            );
+        if (payment.getStatus() == PaymentStatus.FAILED) {
+            return mapToDto(payment);
         }
 
-        if (payment.getStatus() == PaymentStatus.REFUNDED) {
-            throw new IllegalArgumentException(
-                    "Refunded payment cannot be marked as failed"
-            );
-        }
+        requirePending(payment);
 
         Order order = payment.getOrder();
 
         List<OrderItem> orderItems =
-                orderItemRepository.findByOrderId(orderId);
+                orderItemRepository.findByOrderIdOrderByProductIdAsc(orderId);
 
         // Release reserved inventory
         for (OrderItem orderItem : orderItems) {
@@ -279,11 +278,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentDto refundPayment(Long orderId) {
 
-        Payment payment = paymentRepository.findByOrderId(orderId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Payment not found for order id: " + orderId
-                        ));
+        Payment payment = lockOrderAndGetPayment(orderId);
 
         if (payment.getStatus() != PaymentStatus.SUCCESS) {
             throw new IllegalArgumentException(
@@ -293,8 +288,15 @@ public class PaymentServiceImpl implements PaymentService {
 
         Order order = payment.getOrder();
 
+        if (order.getStatus() != OrderStatus.CONFIRMED
+                && order.getStatus() != OrderStatus.PROCESSING) {
+            throw new IllegalArgumentException(
+                    "Order can only be refunded before shipping"
+            );
+        }
+
         List<OrderItem> orderItems =
-                orderItemRepository.findByOrderId(orderId);
+                orderItemRepository.findByOrderIdOrderByProductIdAsc(orderId);
 
         // Restore inventory
         for (OrderItem orderItem : orderItems) {

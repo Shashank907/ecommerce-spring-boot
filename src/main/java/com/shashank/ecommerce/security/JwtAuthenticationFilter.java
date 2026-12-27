@@ -54,8 +54,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 UserDetails userDetails =
                         userDetailsService.loadUserByUsername(email);
 
-                // Validate token
-                if (jwtService.isTokenValid(token, userDetails)) {
+                // Validate token; blocked users stay unauthenticated
+                if (userDetails.isEnabled()
+                        && jwtService.isTokenValid(token, userDetails)) {
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(

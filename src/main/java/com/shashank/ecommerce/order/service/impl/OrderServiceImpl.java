@@ -50,6 +50,13 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public OrderDto createOrder(Long userId, String couponCode) {
 
+        // Lock the cart first, so a double click cannot create two orders
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Cart not found for user id: " + userId
+                        ));
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -65,35 +72,14 @@ public class OrderServiceImpl implements OrderService {
                                 "Default address not found for user id: " + userId
                         ));
 
-        Cart cart = cartRepository.findByUserId(userId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Cart not found for user id: " + userId
-                        ));
-
+        // Always reserve in product order, so two checkouts cannot deadlock
         List<CartItem> cartItems =
-                cartItemRepository.findByCartId(cart.getId());
+                cartItemRepository.findByCartIdOrderByProductIdAsc(cart.getId());
 
         if (cartItems.isEmpty()) {
             throw new IllegalArgumentException(
                     "Cannot create order from an empty cart"
             );
-        }
-
-        // Check inventory for all cart items before creating the order
-        for (CartItem cartItem : cartItems) {
-
-            boolean available = inventoryService.checkStock(
-                    cartItem.getProduct().getId(),
-                    cartItem.getQuantity()
-            );
-
-            if (!available) {
-                throw new IllegalArgumentException(
-                        "Insufficient stock for product: "
-                                + cartItem.getProduct().getName()
-                );
-            }
         }
 
         // Calculate subtotal
@@ -159,7 +145,7 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // Reserve inventory
+        // Reserve inventory (fails and rolls back if stock is too low)
         for (CartItem cartItem : cartItems) {
 
             inventoryService.reserveStock(
@@ -203,6 +189,9 @@ public class OrderServiceImpl implements OrderService {
 
             orderItemRepository.save(orderItem);
         }
+
+        // These items now belong to the order
+        cartItemRepository.deleteAll(cartItems);
 
         return mapToDto(savedOrder);
     }
@@ -254,7 +243,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void cancelOrder(Long userId, Long orderId) {
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Order not found with id: " + orderId
@@ -294,7 +283,7 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() == OrderStatus.PENDING) {
 
             List<OrderItem> orderItems =
-                    orderItemRepository.findByOrderId(orderId);
+                    orderItemRepository.findByOrderIdOrderByProductIdAsc(orderId);
 
             for (OrderItem orderItem : orderItems) {
 
@@ -303,6 +292,9 @@ public class OrderServiceImpl implements OrderService {
                         orderItem.getQuantity()
                 );
             }
+
+            // Close the payment, so it cannot succeed later
+            paymentService.closePendingPayment(orderId);
 
             order.setStatus(OrderStatus.CANCELLED);
 
@@ -359,7 +351,7 @@ public class OrderServiceImpl implements OrderService {
             Long orderId,
             OrderStatus newStatus) {
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Order not found with id: " + orderId
