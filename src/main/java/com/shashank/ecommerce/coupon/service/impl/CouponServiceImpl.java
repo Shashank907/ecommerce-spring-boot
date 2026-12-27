@@ -12,6 +12,7 @@ import com.shashank.ecommerce.coupon.exception.CouponNotFoundException;
 import com.shashank.ecommerce.coupon.exception.InvalidCouponException;
 import com.shashank.ecommerce.coupon.repository.CouponRepository;
 import com.shashank.ecommerce.coupon.service.CouponService;
+import com.shashank.ecommerce.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ import java.util.List;
 public class CouponServiceImpl implements CouponService {
 
     private final CouponRepository couponRepository;
+    private final OrderRepository orderRepository;
 
     // =========================
     // CREATE COUPON
@@ -86,7 +88,7 @@ public class CouponServiceImpl implements CouponService {
             Long id,
             UpdateCouponRequest request) {
 
-        Coupon coupon = findCouponById(id);
+        Coupon coupon = lockCouponById(id);
 
         String code = normalizeCode(request.code());
 
@@ -96,6 +98,15 @@ public class CouponServiceImpl implements CouponService {
 
             throw new CouponAlreadyExistsException(
                     "Coupon code already exists: " + code
+            );
+        }
+
+        // Orders store the code, so it must keep pointing to this coupon
+        if (!code.equals(coupon.getCode())
+                && orderRepository.existsByCouponCode(coupon.getCode())) {
+
+            throw new IllegalArgumentException(
+                    "Coupon code cannot be changed because an order has used it"
             );
         }
 
@@ -186,7 +197,7 @@ public class CouponServiceImpl implements CouponService {
     @Override
     public void deactivateCoupon(Long id) {
 
-        Coupon coupon = findCouponById(id);
+        Coupon coupon = lockCouponById(id);
 
         coupon.setActive(false);
 
@@ -213,6 +224,62 @@ public class CouponServiceImpl implements CouponService {
                                 "Invalid coupon code"
                         )
                 );
+
+        return calculateCoupon(coupon, request);
+    }
+
+    // =========================
+    // USE COUPON FOR AN ORDER
+    // =========================
+
+    @Override
+    public CouponApplyResponse useCoupon(
+            ApplyCouponRequest request) {
+
+        Coupon coupon = couponRepository
+                .findByCodeForUpdate(
+                        normalizeCode(request.code())
+                )
+                .orElseThrow(() ->
+                        new InvalidCouponException(
+                                "Invalid coupon code"
+                        )
+                );
+
+        CouponApplyResponse response =
+                calculateCoupon(coupon, request);
+
+        coupon.setUsedCount(coupon.getUsedCount() + 1);
+
+        couponRepository.save(coupon);
+
+        return response;
+    }
+
+    // =========================
+    // GIVE A COUPON USE BACK
+    // =========================
+
+    @Override
+    public void releaseCoupon(String code) {
+
+        if (code == null || code.isBlank()) {
+            return;
+        }
+
+        // A missing coupon must not stop the order from being cancelled.
+        // Orders placed before uses were counted at checkout may find 0 here
+        couponRepository.findByCodeForUpdate(code)
+                .filter(coupon -> coupon.getUsedCount() > 0)
+                .ifPresent(coupon -> {
+                    coupon.setUsedCount(coupon.getUsedCount() - 1);
+                    couponRepository.save(coupon);
+                });
+    }
+
+    private CouponApplyResponse calculateCoupon(
+            Coupon coupon,
+            ApplyCouponRequest request) {
 
         // Validate coupon
         validateCouponForOrder(
@@ -295,7 +362,7 @@ public class CouponServiceImpl implements CouponService {
                 && coupon.getUsedCount()
                 >= coupon.getUsageLimit()) {
 
-            throw new InvalidCouponException(
+            throw new IllegalArgumentException(
                     "Coupon usage limit has been reached"
             );
         }
@@ -410,6 +477,18 @@ public class CouponServiceImpl implements CouponService {
     private Coupon findCouponById(Long id) {
 
         return couponRepository.findById(id)
+                .orElseThrow(() ->
+                        new CouponNotFoundException(
+                                "Coupon not found with id: "
+                                        + id
+                        )
+                );
+    }
+
+    /** For changes, so they cannot overwrite a use that is being counted. */
+    private Coupon lockCouponById(Long id) {
+
+        return couponRepository.findByIdForUpdate(id)
                 .orElseThrow(() ->
                         new CouponNotFoundException(
                                 "Coupon not found with id: "
