@@ -124,7 +124,7 @@ class EndpointTest {
         check("filtered products", List.of("Pixel"), read(filtered, "$.content[*].name"));
         check("search", List.of("Galaxy"),
                 read(call(200, "GET", "/products/search?name=gal", customer, null), "$[*].name"));
-        check("updated stock", 20, read(call(200, "PUT", "/products/{id}", admin,
+        check("stock not changed by an edit", 10, read(call(200, "PUT", "/products/{id}", admin,
                 productBody("Pixel", 100, 20, category), product), "$.stockQuantity"));
 
         call(200, "PUT", "/inventory/{productId}", admin, "{\"quantity\":50}", product);

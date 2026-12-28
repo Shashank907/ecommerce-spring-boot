@@ -6,6 +6,7 @@ import com.shashank.ecommerce.cart.service.CartService;
 import com.shashank.ecommerce.category.entity.Category;
 import com.shashank.ecommerce.category.repository.CategoryRepository;
 import com.shashank.ecommerce.inventory.dto.InventoryDto;
+import com.shashank.ecommerce.inventory.dto.UpdateInventoryRequestDto;
 import com.shashank.ecommerce.inventory.service.InventoryService;
 import com.shashank.ecommerce.order.entity.OrderStatus;
 import com.shashank.ecommerce.order.repository.OrderRepository;
@@ -210,10 +211,11 @@ class CheckoutTest {
     void stockCannotBeSetBelowReservedQuantity() {
         Long product = createProduct(5);
         placeOrder(createCustomer(), product, 3);
-        AddProductRequestDto request = productRequest(2);
+        UpdateInventoryRequestDto request = new UpdateInventoryRequestDto();
+        request.setQuantity(2);
 
         assertThrows(IllegalArgumentException.class,
-                () -> productService.updateProduct(product, request));
+                () -> inventoryService.updateInventory(product, request));
 
         assertStock(product, 5, 3);
     }

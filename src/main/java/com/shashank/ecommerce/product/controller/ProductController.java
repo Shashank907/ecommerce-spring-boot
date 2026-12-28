@@ -2,6 +2,7 @@ package com.shashank.ecommerce.product.controller;
 
 import com.shashank.ecommerce.product.dto.AddProductRequestDto;
 import com.shashank.ecommerce.product.dto.ProductDto;
+import com.shashank.ecommerce.product.dto.UpdateProductRequestDto;
 import com.shashank.ecommerce.product.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -91,7 +92,7 @@ public class ProductController {
     @PutMapping("/{id}")
     public ResponseEntity<ProductDto> updateProduct(
             @PathVariable Long id,
-            @RequestBody @Valid AddProductRequestDto request) {
+            @RequestBody @Valid UpdateProductRequestDto request) {
 
         ProductDto updatedProduct =
                 productService.updateProduct(id, request);
