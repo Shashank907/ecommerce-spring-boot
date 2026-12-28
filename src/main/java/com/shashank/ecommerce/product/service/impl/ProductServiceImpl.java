@@ -7,6 +7,7 @@ import com.shashank.ecommerce.inventory.entity.Inventory;
 import com.shashank.ecommerce.inventory.repository.InventoryRepository;
 import com.shashank.ecommerce.product.dto.AddProductRequestDto;
 import com.shashank.ecommerce.product.dto.ProductDto;
+import com.shashank.ecommerce.product.dto.UpdateProductRequestDto;
 import com.shashank.ecommerce.product.entity.Product;
 import com.shashank.ecommerce.product.repository.ProductRepository;
 import com.shashank.ecommerce.product.service.ProductService;
@@ -227,7 +228,7 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public ProductDto updateProduct(
             Long id,
-            AddProductRequestDto request) {
+            UpdateProductRequestDto request) {
 
         Product product = productRepository.findById(id)
                 .orElseThrow(() ->
@@ -249,25 +250,7 @@ public class ProductServiceImpl implements ProductService {
         product.setImageUrl(request.getImageUrl());
         product.setCategory(category);
 
-        Inventory inventory = inventoryRepository
-                .findByProductIdForUpdate(product.getId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Inventory not found for product id: "
-                                        + product.getId()
-                        ));
-
-        if (request.getStockQuantity() < inventory.getReservedQuantity()) {
-            throw new IllegalArgumentException(
-                    "Stock cannot be less than the reserved quantity: "
-                            + inventory.getReservedQuantity()
-            );
-        }
-
-        inventory.setQuantity(request.getStockQuantity());
-
         productRepository.save(product);
-        inventoryRepository.save(inventory);
 
         return mapToDto(product);
     }

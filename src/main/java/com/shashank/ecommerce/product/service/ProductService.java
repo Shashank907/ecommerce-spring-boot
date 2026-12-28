@@ -2,6 +2,7 @@ package com.shashank.ecommerce.product.service;
 
 import com.shashank.ecommerce.product.dto.AddProductRequestDto;
 import com.shashank.ecommerce.product.dto.ProductDto;
+import com.shashank.ecommerce.product.dto.UpdateProductRequestDto;
 import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
@@ -14,7 +15,7 @@ public interface ProductService {
 
     ProductDto getProductById(Long id);
 
-    ProductDto updateProduct(Long id, AddProductRequestDto request);
+    ProductDto updateProduct(Long id, UpdateProductRequestDto request);
 
     void deleteProduct(Long id);
 
