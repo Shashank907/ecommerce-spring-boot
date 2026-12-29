@@ -1,5 +1,6 @@
 package com.shashank.ecommerce.user.controller;
 
+import com.shashank.ecommerce.security.SecurityUtils;
 import com.shashank.ecommerce.user.dto.UserDto;
 import com.shashank.ecommerce.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,19 @@ public class UserController {
         List<UserDto> users = userService.getAllUsers();
 
         return ResponseEntity.ok(users);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserDto> getCurrentUser() {
+
+        Long authenticatedUserId =
+                SecurityUtils.getCurrentUser()
+                        .getUser()
+                        .getId();
+
+        UserDto user = userService.getUserById(authenticatedUserId);
+
+        return ResponseEntity.ok(user);
     }
 
     @GetMapping("/{id}")

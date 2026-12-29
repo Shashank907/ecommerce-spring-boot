@@ -100,6 +100,13 @@ public class SecurityConfig {
                         )
                         .hasRole("ADMIN")
 
+                        // Any logged-in user can see their own profile
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/users/me"
+                        )
+                        .authenticated()
+
                         // Only admins can manage user accounts
                         .requestMatchers(
                                 "/users",

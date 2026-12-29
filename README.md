@@ -53,7 +53,7 @@ New accounts are customers. To make one an admin, set its `role` to `ADMIN` in t
 
 ## Run the tests
 
-There are **115 tests**, including checkouts, payments and cancellations running at the same time. They need JDK 21 or newer, but no database or Docker.
+There are **122 tests**, including checkouts, payments and cancellations running at the same time. They need JDK 21 or newer, but no database or Docker.
 
 ```bash
 sh mvnw test          # Windows: .\mvnw.cmd test
@@ -66,6 +66,7 @@ All paths start with `/api`. Swagger UI has the full list.
 | Method | Path | What it does | Access |
 |---|---|---|---|
 | POST | `/auth/signup`, `/auth/login` | Create an account, get a token | Public |
+| GET | `/users/me` | See your own profile | Any logged-in user |
 | GET | `/products`, `/products/{id}` | Browse products | Public |
 | POST | `/users/{userId}/cart/items` | Add to cart | Customer |
 | PUT | `/users/{userId}/cart/items/{itemId}` | Set the quantity of a cart item | Customer |
