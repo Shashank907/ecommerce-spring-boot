@@ -114,7 +114,10 @@ class CouponUsageTest {
     @Test
     void failedOrderDoesNotUseTheCoupon() {
         CouponResponse coupon = createCoupon(5);
-        addToCart(user, createProduct(1), 2);
+        Long scarce = createProduct(2);
+        addToCart(user, scarce, 2);
+        // Another customer reserves one after it was added to the cart
+        inventoryService.reserveStock(scarce, 1);
 
         assertThrows(IllegalArgumentException.class,
                 () -> orderService.createOrder(user, coupon.code()));
