@@ -298,6 +298,7 @@ class EndpointTest {
         check("password hidden", false, users.toLowerCase().contains("password"));
         call(200, "GET", "/users/{id}", admin, null, customerId);
         call(404, "GET", "/users/{id}", admin, null, 9999);
+        check("own profile", customerId, id(call(200, "GET", "/users/me", customer, null)));
     }
 
     /** Without a token everything but /auth and catalogue GETs is 401; customers get 403 on admin endpoints and other users' data. */
@@ -312,7 +313,8 @@ class EndpointTest {
             }
             boolean catalogueChange = !parts[0].equals("GET")
                     && path.matches("/(products|categories|inventory).*");
-            if (path.startsWith("/admin/") || path.startsWith("/users") || catalogueChange) {
+            boolean ownProfile = endpoint.equals("GET /users/me");
+            if (path.startsWith("/admin/") || (path.startsWith("/users") && !ownProfile) || catalogueChange) {
                 call(403, parts[0], path, other, null);
             }
         }
