@@ -2,6 +2,7 @@ package com.shashank.ecommerce.cart.service.impl;
 
 import com.shashank.ecommerce.cart.dto.AddCartItemRequestDto;
 import com.shashank.ecommerce.cart.dto.CartItemDto;
+import com.shashank.ecommerce.cart.dto.UpdateCartItemRequestDto;
 import com.shashank.ecommerce.cart.entity.Cart;
 import com.shashank.ecommerce.cart.entity.CartItem;
 import com.shashank.ecommerce.cart.repository.CartItemRepository;
@@ -9,6 +10,7 @@ import com.shashank.ecommerce.cart.repository.CartRepository;
 import com.shashank.ecommerce.cart.service.CartItemService;
 import com.shashank.ecommerce.exception.InvalidQuantityException;
 import com.shashank.ecommerce.exception.ResourceNotFoundException;
+import com.shashank.ecommerce.inventory.service.InventoryService;
 import com.shashank.ecommerce.product.entity.Product;
 import com.shashank.ecommerce.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class CartItemServiceImpl implements CartItemService {
     private final CartItemRepository cartItemRepository;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final InventoryService inventoryService;
 
     @Override
     @Transactional
@@ -69,6 +72,8 @@ public class CartItemServiceImpl implements CartItemService {
             );
         }
 
+        requireAvailableStock(product, (int) newQuantity);
+
         if (cartItem == null) {
 
             cartItem = new CartItem();
@@ -100,6 +105,36 @@ public class CartItemServiceImpl implements CartItemService {
     }
 
     @Override
+    @Transactional
+    public CartItemDto updateItemQuantity(
+            Long userId,
+            Long itemId,
+            UpdateCartItemRequestDto request) {
+
+        // The same lock as checkout, so an item cannot change while it is ordered
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Cart not found for user id: " + userId
+                        ));
+
+        CartItem cartItem = cartItemRepository
+                .findByIdAndCartId(itemId, cart.getId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Cart item not found with id: " + itemId
+                        ));
+
+        requireAvailableStock(cartItem.getProduct(), request.getQuantity());
+
+        cartItem.setQuantity(request.getQuantity());
+
+        CartItem savedItem = cartItemRepository.save(cartItem);
+
+        return mapToDto(savedItem);
+    }
+
+    @Override
     public void removeItem(Long userId, Long itemId) {
 
         Cart cart = cartRepository.findByUserId(userId)
@@ -121,6 +156,20 @@ public class CartItemServiceImpl implements CartItemService {
         }
 
         cartItemRepository.delete(cartItem);
+    }
+
+    /** Only checks, nothing is reserved. Checkout checks the stock again. */
+    private void requireAvailableStock(Product product, int quantity) {
+
+        int availableQuantity = inventoryService
+                .getInventoryByProductId(product.getId())
+                .getAvailableQuantity();
+
+        if (availableQuantity < quantity) {
+            throw new IllegalArgumentException(
+                    "Insufficient stock for product: " + product.getName()
+            );
+        }
     }
 
     private CartItemDto mapToDto(CartItem cartItem) {

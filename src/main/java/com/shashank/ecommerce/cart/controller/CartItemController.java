@@ -2,6 +2,7 @@ package com.shashank.ecommerce.cart.controller;
 
 import com.shashank.ecommerce.cart.dto.AddCartItemRequestDto;
 import com.shashank.ecommerce.cart.dto.CartItemDto;
+import com.shashank.ecommerce.cart.dto.UpdateCartItemRequestDto;
 import com.shashank.ecommerce.cart.service.CartItemService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,18 @@ public class CartItemController {
                 cartItemService.getCartItems(userId);
 
         return ResponseEntity.ok(items);
+    }
+
+    @PutMapping("/{itemId}")
+    public ResponseEntity<CartItemDto> updateItemQuantity(
+            @PathVariable Long userId,
+            @PathVariable Long itemId,
+            @RequestBody @Valid UpdateCartItemRequestDto request) {
+
+        CartItemDto cartItem =
+                cartItemService.updateItemQuantity(userId, itemId, request);
+
+        return ResponseEntity.ok(cartItem);
     }
 
     @DeleteMapping("/{itemId}")

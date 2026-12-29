@@ -163,6 +163,8 @@ class EndpointTest {
         check("subtotal", 300.0, ((Number) read(items, "$[0].subtotal")).doubleValue());
         call(400, "POST", path + "/items", customer, "{\"productId\":1,\"quantity\":0}", customerId);
         call(404, "POST", path + "/items", customer, "{\"productId\":9999,\"quantity\":1}", customerId);
+        check("set quantity", 5, read(call(200, "PUT", path + "/items/{itemId}", customer,
+                "{\"quantity\":5}", customerId, item), "$.quantity"));
         call(204, "DELETE", path + "/items/{itemId}", customer, null, customerId, item);
         call(404, "DELETE", path + "/items/{itemId}", customer, null, customerId, item);
     }

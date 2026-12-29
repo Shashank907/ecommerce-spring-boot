@@ -196,9 +196,13 @@ class CheckoutTest {
 
     @Test
     void orderFailsAndKeepsCartWhenStockIsLow() {
-        Long product = createProduct(1);
+        Long product = createProduct(2);
         Long user = createCustomer();
         addToCart(user, product, 2);
+        // The stock drops after the product was added to the cart
+        UpdateInventoryRequestDto lowStock = new UpdateInventoryRequestDto();
+        lowStock.setQuantity(1);
+        inventoryService.updateInventory(product, lowStock);
 
         assertThrows(IllegalArgumentException.class,
                 () -> orderService.createOrder(user, null));
